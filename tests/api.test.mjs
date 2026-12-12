@@ -50,6 +50,8 @@ test('episode schedule and exact script beats', () => {
   assert.equal(lines.at(-1).role, 'sebastian')
   assert.equal(lines.at(-1).time, '21:31')
   assert.equal(sequence(demo).length, 19)
+  assert.equal(sequence(demo)[0].time, '23:43')
+  assert.equal(sequence(demo).at(-1).time, '23:49')
 })
 
 test('input privacy and safety routes', () => {

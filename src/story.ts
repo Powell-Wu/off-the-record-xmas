@@ -13,7 +13,7 @@ export function sequence(story: Story): Line[] {
   const lines: Line[] = []
   let unsent = false
   story.messages.forEach((msg, index) => {
-    const time = '23:4' + Math.floor(index * 9 / story.messages.length)
+    const time = '23:4' + (3 + Math.floor(index * 7 / story.messages.length))
     if (msg.role === 'ginger' && msg.text === sticker && !unsent) {
       lines.push({ role: 'system', text: 'Ginger unsent a message', time })
       unsent = true
