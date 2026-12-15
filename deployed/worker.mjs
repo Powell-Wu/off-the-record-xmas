@@ -184,6 +184,7 @@ messages: [
 { role: 'user', content: user},
 ],
 temperature: 0.9,
+reasoning_effort: 'low', // asi1 默认深度推理，会烧光 token 没正文（2026-12-15 实测 reasoning 12000、finish=length）
 max_tokens: maxTokens,
 }),
 });
