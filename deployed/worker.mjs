@@ -169,11 +169,12 @@ if (r.kind === 'ok') {
 const messages = parseMessages(r.content, parseOpts);
 if (messages) return { messages, model: MODEL};
 console.log('bad_output len=' + r.content.length + ' head=' + JSON.stringify(r.content.slice(0, 300)));
-return { error: jsonResponse({ error: 'bad_output', message: 'AI 生成失败', debug: { len: r.content.length, head: r.content.slice(0, 200)}}, 502)};
+console.log('bad_output len=' + r.content.length);
+return { error: jsonResponse({ error: 'bad_output', message: 'AI 生成失败'}, 502)};
 }
 const status = r.kind === 'timeout' ? 504 : 502;
 console.log('model_fail ' + r.kind + ' ' + JSON.stringify(r.debug || r.status || ''));
-return { error: jsonResponse({ error: r.kind, message: 'AI 生成失败', debug: r.debug || null}, status)};
+return { error: jsonResponse({ error: r.kind, message: 'AI 生成失败'}, status)};
 }
 
 // 粗粒度防刷：同一 IP 生成间隔至少 5 秒（isolate 内记忆，聊胜于无）。
@@ -282,7 +283,7 @@ if (ipLimited(request, 'reply', REPLY_PER_IP_HOUR)) return errorResponse('rate_l
 const episodePrompt = typeof data?.episodePrompt === 'string' ? [...data.episodePrompt.trim()].slice(0, MAX_PROMPT_CHARS).join('') : '';
 const history = Array.isArray(data?.history) ? data.history.slice(-40) : [];
 const transcript = history
-.filter((m) => m && typeof m.name === 'string' && typeof m.text === 'string')
+.filter((m) => m && typeof m.name === 'string' && typeof m.text === 'string' && (CAST.includes(m.name) || SPECIALS.includes(m.name) || m.name === '我'))
 .map((m) => (m.name === '我' ? '用户' : m.name) + '：' + m.text.slice(0, 200))
 .join('\n');
 const lang = detectLang(message);
