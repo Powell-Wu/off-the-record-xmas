@@ -201,7 +201,8 @@ if (r.kind === 'rate_limited') return { error: errorResponse('rate_limited', 429
 if (r.kind === 'ok') {
 const messages = parseMessages(r.content, parseOpts);
 if (messages) return { messages, model: MODEL};
-return { error: errorResponse('bad_output', 502, 'AI 生成失败')};
+console.log('bad_output len=' + r.content.length + ' head=' + JSON.stringify(r.content.slice(0, 300)));
+return { error: jsonResponse({ error: 'bad_output', message: 'AI 生成失败', debug: { len: r.content.length, head: r.content.slice(0, 200)}}, 502)};
 }
 const status = r.kind === 'timeout' ? 504 : 502;
 return { error: errorResponse(r.kind, status, 'AI 生成失败')};
@@ -294,7 +295,7 @@ if (await dailyCapReached(ctx)) return errorResponse('daily_cap', 429, '今天�
 
 const lang = detectLang(prompt);
 const user = (lang === 'en' ? '【The user\'s own words in their chat window】\n' : '【用户在自己聊天窗口发的原话】\n') + prompt;
-const result = await callOnce(env, generateSystemPrompt(lang), user, 1800, { min: 8, max: 32});
+const result = await callOnce(env, generateSystemPrompt(lang), user, 2400, { min: 5, max: 32});
 if (result.error) return result.error;
 const payload = { messages: result.messages, model: result.model, source: 'ai'};
 await promptCachePut(ctx, prompt, payload);
