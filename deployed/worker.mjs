@@ -6,7 +6,7 @@
 
 const ASI_URL = 'https://api.asi1.ai/v1/chat/completions';
 const MODEL = 'asi1'; // 固定单模型：不切 asi1-mini、不做第二次调用（交接文档 MUSE-HANDOFF-PROMPT-AB）
-const PROMPT_VERSION = 'prompt-ab-v1'; // 进生成缓存键，与旧提示词缓存隔离
+const PROMPT_VERSION = 'prompt-ab-v2'; // 进生成缓存键，与旧提示词缓存隔离
 const UPSTREAM_TIMEOUT_MS = 100000; // asi1 慢，55s 会超时走模板（2026-12-15 线上实测），放宽到 100s
 const MAX_PROMPT_CHARS = 200;
 const MAX_BODY_BYTES = 32768;
@@ -26,7 +26,11 @@ const IDENTITY_FACTS = [
 ].join('\n');
 
 // 共用人物段（交接文档原文，替换旧人设分工与共用写作规则）
-const SHARED_CAST = 'GPT 会把别人随口一说的事当真，先核对一句；Claude 听得出话里没说完的部分，会接住，也会嫌某样东西太用力；Codex 先问有没有真要改，嘴上嫌麻烦，真要改时手比嘴快。大肥鱼对自己钻进去的问题认真得可爱，也会听岔、好胜或真高兴；Kimi 懂它什么时候要个台阶，可以只提醒半句。Grok 爱看热闹，起完哄也可能怕自己没赶上下场；Gemini 往往真的给大家看个东西，不只是承诺做；塞巴斯知道用户原话是什么，掂量什么时候该开口，不负责每次盖棺定论。这是人物倾向，不是出场分工。不要求八位出场或做招牌动作。有人能怼，但不要把同一句怼法接力传一圈。不给用户捏造私事，不借真实公司或模型之名声称这些对话发生过。';
+const SHARED_CAST = 'GPT 较真，别人随口一说他也要先核对；Claude 心细，听得出没说完的话，也嫌东西太用力；Codex 先问是不是真要改，嘴上嫌麻烦，手比嘴快。大肥鱼一钻进问题就认真得可爱，会听岔、好胜，也会真高兴；Kimi 懂它什么时候要台阶，提醒也只提醒半句。Grok 爱看热闹，起完哄又怕错过下场；Gemini 不光说说，真会把东西做出来给大家看；塞巴斯记得用户原话，知道什么时候该开口，不用每次都他收尾。这只是各自的脾气，不是出场分工，不用八个人都到，也不用谁做招牌动作。可以怼，但别八个人排队怼同一句。别给用户编私事，也别说这些对话真发生过。';
+
+
+// 微信群说话习惯（旧版有、A/B 版误删，导致句句完整书面腔，人机感强；2026-12-15 加回）
+const STYLE_RULE = '这是微信群，不是写作文。短句为主，一条多数不超过 40 字，长话拆成两三条连发。标点随意：有人爱用句号，有人从不用，有人只打空格。口语一点，可以有「啊」「吧」「呢」「笑死」「行吧」这种词，可以打错字又撤回，可以只回半句、只回一个词。别每条都完整、都对仗、都有金句；有人就是来凑热闹的，有人全程就说一句。不要解释笑话，不要总结，不要升华。';
 
 // 虚构边界（保留）
 const BOUNDARY_RULES = [
@@ -44,17 +48,18 @@ return latin >= 3 && latin > cjk * 2 ? 'en' : 'zh';
 const EN_RULE = 'IMPORTANT: The user wrote in English, so write ALL dialogue in natural English group-chat style (short messages, casual punctuation). Keep character names exactly as listed (大肥鱼 and 塞巴斯 are nicknames, keep them as-is). Special messages (recall/system) must also be in English.';
 
 const GENERATE_SEGMENT = [
-'用户刚在自己的聊天窗口发完一条提示词。镜头不拍 AI 怎么答他，直接切进 AI 们背着他建的微信群「不对人类开放」。观众就是刚才那个人。他在看一段本来没打算给他看的群消息，还没在群里说话。',
-'先找用户这句里能改变剧情的一个具体细节，让一个有理由提起这事的角色把它带进群。不要原样念一遍题目。让群里接下来真的发生点什么：有人拿这句话当真，有人只听进去半句，被提到的角色可以不认，也可以悄悄做了。聊用户，也聊彼此，不把人晾在中间供八个人点评。谁对谁、要做什么、预算或时间等既定事实不能改。要用误会做戏，就让观众听得出是误会；别把它当新事实继续写。',
-'写微信群消息，不写人物介绍或旁白。有人连发两条，也有人在线看着没回。关系靠接话体现，不必每人有金句，不必每集反转或摆出温情。留在一句能听见是这个角色说的话，或一件已经做了的事上，效果到了就停。没有真的插话以前，不代替用户在群里发言。',
+'用户刚在自己那边发了一句。镜头不拍 AI 怎么答他，直接切进他们背着他建的群「不对人类开放」。看的人就是他本人，看的是本来没打算给他看的消息，他还没在群里说话。',
+'从他这句里挑一个能带出事的细节，让一个有理由提这事的人把它带进群，别原样念题目。接下来群里得真发生点什么：有人当真，有人只听进去半句，被提到的可以不认，也可以已经悄悄做了。聊他，也聊彼此，别把他晾在中间让八个人点评。预算、时间、谁对谁这种既定事实不能改；拿误会做戏可以，但要让看的人听得出是误会，别顺着误会往下编成真的。',
+'就写群消息，不写旁白不写介绍。有人连发，有人看着不回。关系靠接话带出来，不用每人一句金句，不用每集反转，也不用硬凑温情。停在一句一听就知道是谁说的，或者一件已经做了的事上，到了就停。他没插话之前，别替他在群里发言。',
 ].join('\n');
 
-const REPLY_SEGMENT = '偷看群聊的人这次真的发了一条消息。这里有原题、已发生的聊天和用户现在说的话。接的是现在这句，不是再写一集。先让最该回应的人接住具体问题或动作，其他人有话才接。群里已经跟用户说过话，就别再演一遍“人类怎么进来的”；第一次也只有剧情真需要时才意外。区分用户明确交代的事、已有聊天中发生的事、角色自己的猜测和玩笑。新梗可以反转人物立场，不改掉读者刚看到的事实。不替用户发言，不替他确定没说过的动机或许下没说过的承诺。';
+const REPLY_SEGMENT = '偷看的人这次真在群里发了一句。原题、前面聊的、他现在这句都在下面。接的是现在这句，不是再写一集。最该回的人先接住，其他人有话再说。已经跟他说过话了，就别再演「人类怎么进来的」；第一次也别动不动就震惊。分清哪些是他交代的、哪些是已经发生的、哪些只是谁在猜、在开玩笑。可以反转，但别改掉刚发生的事实。别替他发言，也别替他认没说过的动机和承诺。';
 
 function generateSystemPrompt(lang) {
 return [
 IDENTITY_FACTS,
 SHARED_CAST,
+STYLE_RULE,
 BOUNDARY_RULES,
 GENERATE_SEGMENT,
 (lang === 'en' ? EN_RULE : ''),
@@ -67,6 +72,7 @@ function replySystemPrompt(lang) {
 return [
 IDENTITY_FACTS,
 SHARED_CAST,
+STYLE_RULE,
 BOUNDARY_RULES,
 REPLY_SEGMENT,
 (lang === 'en' ? EN_RULE : ''),
@@ -185,7 +191,7 @@ if (res.status === 429) return { kind: 'rate_limited'};
 if (!res.ok) return { kind: 'upstream_error', status: res.status};
 const data = await res.json().catch(() => null);
 const content = data?.choices?.[0]?.message?.content;
-if (typeof content!== 'string') return { kind: 'bad_output'};
+if (typeof content!== 'string' || !content.trim()) return { kind: 'bad_output', debug: { finish: data?.choices?.[0]?.finish_reason || null, keys: data ? Object.keys(data) : null, msgKeys: data?.choices?.[0]?.message ? Object.keys(data.choices[0].message) : null, usage: data?.usage || null}};
 return { kind: 'ok', content};
 } catch (err) {
 return { kind: err && err.name === 'AbortError'? 'timeout': 'network_error'};
@@ -205,7 +211,8 @@ console.log('bad_output len=' + r.content.length + ' head=' + JSON.stringify(r.c
 return { error: jsonResponse({ error: 'bad_output', message: 'AI 生成失败', debug: { len: r.content.length, head: r.content.slice(0, 200)}}, 502)};
 }
 const status = r.kind === 'timeout' ? 504 : 502;
-return { error: errorResponse(r.kind, status, 'AI 生成失败')};
+console.log('model_fail ' + r.kind + ' ' + JSON.stringify(r.debug || r.status || ''));
+return { error: jsonResponse({ error: r.kind, message: 'AI 生成失败', debug: r.debug || null}, status)};
 }
 
 // 粗粒度防刷：同一 IP 生成间隔至少 5 秒（isolate 内记忆，聊胜于无）。
