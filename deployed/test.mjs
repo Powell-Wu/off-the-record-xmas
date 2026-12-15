@@ -47,7 +47,7 @@ check('generate ok', res.status === 200 && data.messages.length === 16 && data.m
 check('upstream url/model', upstreamCalls[0].url === 'https://api.asi1.ai/v1/chat/completions' && upstreamCalls[0].body.model === 'asi1');
 check('generate calls asi1 once', upstreamCalls.length === 1);
 const genSystem = upstreamCalls[0].body.messages[0].content;
-check('generate prompt is new segment', genSystem.includes('镜头不拍 AI 怎么答他') && genSystem.includes('不是出场分工'));
+check('generate prompt is new segment', genSystem.includes('四、生成模式') && genSystem.includes('群聊不是圆桌会议'));
 check('generate prompt drops old quotas', !genSystem.includes('至少 6 个角色') && !genSystem.includes('至少一次反转') && !genSystem.includes('每集至少有两处'));
 
 // 2. 429：立即返回 rate_limited，不再打备用模型（前端走模板兜底）
@@ -117,7 +117,7 @@ check('reply prompt/history/message once each',
   count(replyUser, '历史用户句') === 1 && count(replyUser, '本轮标记词') === 1);
 check('reply roles not mixed', replyUser.includes('Claude：历史标记词') && replyUser.includes('用户：历史用户句'));
 const replySystem = upstreamCalls[0].body.messages[0].content;
-check('reply prompt is new segment', replySystem.includes('接的是现在这句，不是再写一集') && !replySystem.includes('震惊/装傻'));
+check('reply prompt is new segment', replySystem.includes('五、续聊模式') && replySystem.includes('不要重复表演'));
 
 // 7b. 旧请求缺 episodePrompt 仍可用
 upstreamCalls = [];
