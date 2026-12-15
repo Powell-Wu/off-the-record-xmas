@@ -6,7 +6,7 @@
 
 const ASI_URL = 'https://api.asi1.ai/v1/chat/completions';
 const MODEL = 'asi1'; // 固定单模型：不切 asi1-mini、不做第二次调用（交接文档 MUSE-HANDOFF-PROMPT-AB）
-const PROMPT_VERSION = 'prompt-ab-v3-low'; // 进生成缓存键，与旧提示词缓存隔离（v3: 短句习惯加回 + reasoning_effort low，2026-12-15）
+const PROMPT_VERSION = 'prompt-ab-v3-medium'; // 进生成缓存键，与旧提示词缓存隔离（v3: 短句习惯加回 + reasoning_effort low，2026-12-15）
 const UPSTREAM_TIMEOUT_MS = 100000; // asi1 慢，55s 会超时走模板（2026-12-15 线上实测），放宽到 100s
 const MAX_PROMPT_CHARS = 200;
 const MAX_BODY_BYTES = 32768;
@@ -144,7 +144,7 @@ messages: [
 { role: 'user', content: user},
 ],
 temperature: 0.9,
-reasoning_effort: 'low', // asi1 默认深度推理，会烧光 token 没正文（2026-12-15 实测 reasoning 12000、finish=length）
+reasoning_effort: 'medium', // asi1 默认深度推理，会烧光 token 没正文（2026-12-15 实测 reasoning 12000、finish=length）
 max_tokens: maxTokens,
 }),
 });
