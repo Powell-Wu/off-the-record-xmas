@@ -7,7 +7,7 @@
 const ASI_URL = 'https://api.asi1.ai/v1/chat/completions';
 const MODEL = 'asi1'; // 固定单模型：不切 asi1-mini、不做第二次调用（交接文档 MUSE-HANDOFF-PROMPT-AB）
 const PROMPT_VERSION = 'prompt-ab-v1'; // 进生成缓存键，与旧提示词缓存隔离
-const UPSTREAM_TIMEOUT_MS = 55000;
+const UPSTREAM_TIMEOUT_MS = 100000; // asi1 慢，55s 会超时走模板（2026-12-15 线上实测），放宽到 100s
 const MAX_PROMPT_CHARS = 200;
 const MAX_BODY_BYTES = 32768;
 
@@ -603,7 +603,7 @@ function setBusy(v){
 }
 async function postJSON(path, body){
   var ctrl = new AbortController();
-  var timer = setTimeout(function(){ ctrl.abort(); }, 115000);
+  var timer = setTimeout(function(){ ctrl.abort(); }, 130000);
   try{
     var res = await fetch(path, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body), signal:ctrl.signal});
     var data = await res.json().catch(function(){ return null; });
