@@ -411,6 +411,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
       <button id="exampleBtn">看示例集 S01E01</button>
       <button id="shareBtn">分享这一集</button>
       <button id="exportBtn">导出长图</button>
+      <button id="skipBtn" hidden>跳过打字</button>
       <span class="src" id="srcTag"></span>
     </div>
   </section>
@@ -446,7 +447,7 @@ var I18N = {
     replyPh:"混进群里说句话…", send:"发送",
     note:"虚构群聊 · 内容由 AI 生成（限流时为本地模板兜底）· 角色均为虚构人格，不代表任何模型或公司的真实言论",
     exportHint:"长按图片保存到相册", exportShare:"保存 / 分享", exportClose:"关闭",
-    typing:" 正在输入", needPrompt:"先输入一条提示词",
+    typing:" 正在输入", skip:"跳过打字", needPrompt:"先输入一条提示词",
     rateLimited:"AI 限流中，先用模板兜底一集", dailyCap:"今天来生成的人太多了，先用模板兜底一集",
     aiDown:"AI 暂时没接上，先用模板兜底一集", netDown:"网络没接上，先用模板兜底一集",
     srcAi:"AI 生成", srcTemplate:"模板兜底", srcExample:"示例集 S01E01", srcShared:"分享的一集",
@@ -462,7 +463,7 @@ var I18N = {
     replyPh:"Jump into the chat…", send:"Send",
     note:"Fictional chat · AI-generated (local template fallback when rate-limited) · All personas are fictional and speak for no real model or company",
     exportHint:"Long-press the image to save it", exportShare:"Save / Share", exportClose:"Close",
-    typing:" is typing", needPrompt:"Type a prompt first",
+    typing:" is typing", skip:"Skip typing", needPrompt:"Type a prompt first",
     rateLimited:"AI is rate-limited, here's a template episode", dailyCap:"Too many generations today, here's a template episode",
     aiDown:"AI didn't connect, here's a template episode", netDown:"Network hiccup, here's a template episode",
     srcAi:"AI-generated", srcTemplate:"Template fallback", srcExample:"Example S01E01", srcShared:"Shared episode",
@@ -486,6 +487,7 @@ function applyLang(){
   document.getElementById("exampleBtn").textContent = t("example");
   document.getElementById("shareBtn").textContent = t("share");
   document.getElementById("exportBtn").textContent = t("exportBtn");
+  document.getElementById("skipBtn").textContent = t("skip");
   document.getElementById("joinHint").textContent = t("joinHint");
   document.getElementById("replyInput").placeholder = t("replyPh");
   document.getElementById("sendBtn").textContent = t("send");
@@ -502,6 +504,7 @@ var srcTag = document.getElementById("srcTag");
 var toastEl = document.getElementById("toast");
 var episode = { prompt: "", promptKnown: false, messages: [] };
 var renderToken = 0;
+var skipPlayback = false;
 var busy = false;
 
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -519,7 +522,8 @@ function msgHTML(m){
   if(m.name==="stamp") return '<div class="stamp">'+esc(m.text)+'</div>';
   if(m.name==="system"||m.name==="recall") return '<div class="sys"><span>'+esc(m.text)+'</span></div>';
   if(m.name==="我") return '<div class="msg mine"><div class="msgbody"><div class="bubble">'+esc(m.text)+'</div></div></div>';
-  return '<div class="msg">'+avatarHTML(m.name)+'<div class="msgbody"><div class="name">'+esc(m.name)+'</div><div class="bubble">'+esc(m.text)+'</div></div></div>';
+  var shown = uiLang==="en" ? m.text.replace(/\[表情包：/g,"[sticker: ") : m.text;
+  return '<div class="msg">'+avatarHTML(m.name)+'<div class="msgbody"><div class="name">'+esc(m.name)+'</div><div class="bubble">'+esc(shown)+'</div></div></div>';
 }
 function appendMsg(m){
   var wrap = document.createElement("div");
@@ -532,38 +536,45 @@ function typingHTML(name){
 }
 function showTyping(name){ hideTyping(); var w=document.createElement("div"); w.innerHTML=typingHTML(name); chatEl.appendChild(w.firstChild); scrollBottom(); }
 function hideTyping(){ var t=document.getElementById("typingRow"); if(t) t.remove(); }
-function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+function sleep(ms){ return new Promise(function(r){ var left=ms; (function step(){ if(skipPlayback||left<=0) return r(); var d=Math.min(50,left); left-=d; setTimeout(step,d); })(); }); }
+function setSkipVisible(v){ var b=document.getElementById("skipBtn"); if(b) b.hidden=!v; }
 
 async function playMessages(messages, instant){
   var token = ++renderToken;
+  skipPlayback = false;
+  setSkipVisible(!instant);
   chatEl.innerHTML = "";
   for(var i=0;i<messages.length;i++){
     if(token!==renderToken) return;
     var m = messages[i];
-    if(!instant && CAST.indexOf(m.name)!==-1){
+    if(!instant && !skipPlayback && CAST.indexOf(m.name)!==-1){
       showTyping(m.name);
       await sleep(Math.min(350 + m.text.length*22, 1100));
       if(token!==renderToken) return;
       hideTyping();
     }
     appendMsg(m);
-    if(!instant) await sleep(160);
+    if(!instant && !skipPlayback) await sleep(160);
   }
+  if(token===renderToken) setSkipVisible(false);
 }
 async function appendPlayed(messages){
   var token = renderToken;
+  skipPlayback = false;
+  setSkipVisible(true);
   for(var i=0;i<messages.length;i++){
     if(token!==renderToken) return;
     var m = messages[i];
-    if(CAST.indexOf(m.name)!==-1){
+    if(!skipPlayback && CAST.indexOf(m.name)!==-1){
       showTyping(m.name);
       await sleep(Math.min(350 + m.text.length*22, 1100));
       if(token!==renderToken) return;
       hideTyping();
     }
     appendMsg(m);
-    await sleep(160);
+    if(!skipPlayback) await sleep(160);
   }
+  if(token===renderToken) setSkipVisible(false);
 }
 
 function setBusy(v){
@@ -902,6 +913,7 @@ document.getElementById("exampleBtn").addEventListener("click", async function()
   setBusy(false);
 });
 document.getElementById("shareBtn").addEventListener("click", share);
+document.getElementById("skipBtn").addEventListener("click", function(){ skipPlayback = true; hideTyping(); setSkipVisible(false); });
 document.getElementById("exportBtn").addEventListener("click", exportPNG);
 document.getElementById("composer").addEventListener("submit", function(e){
   e.preventDefault();
