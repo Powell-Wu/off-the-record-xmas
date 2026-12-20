@@ -459,7 +459,7 @@ var I18N = {
   en: { title:"No Humans Allowed (8)", sub:"Off the Record · Secret AI Group Chat Generator",
     announce:"Group notice: no screenshots. Especially you, Grok.",
     promptLabel:"Give the AIs one prompt and see what they say behind your back (200 chars max)",
-    promptPh:"e.g. argue about whether pineapple belongs on pizza", generate:"Generate", example:"Example episode S01E01",
+    promptPh:"e.g. pineapple on pizza: yes or no", generate:"Generate", example:"Example episode S01E01",
     share:"Share this episode", exportBtn:"Export long image", joinHint:"You're joining as yourself — they'll reply",
     replyPh:"Jump into the chat…", send:"Send",
     note:"Fictional chat · AI-generated (local template fallback when rate-limited) · All personas are fictional and speak for no real model or company",
@@ -479,6 +479,7 @@ if(uiLang!=="en") uiLang = "zh";
 function t(k){ return I18N[uiLang][k]; }
 function applyLang(){
   document.documentElement.lang = uiLang==="en" ? "en" : "zh-CN";
+  document.title = uiLang==="en" ? "Off the Record - Secret AI Group Chat" : "Off the Record · AI 秘密群聊生成器";
   document.getElementById("navTitle").textContent = t("title");
   document.getElementById("navSub").textContent = t("sub");
   document.getElementById("announce").textContent = t("announce");
