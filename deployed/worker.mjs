@@ -353,7 +353,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .panel{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:10px 12px 9px}
 .panel label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
 .promptrow{display:flex;gap:8px}
-.promptrow textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line);border-radius:7px;background:var(--paper);padding:9px 10px;font-size:15px;line-height:1.4;height:44px}
+.promptrow textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line);border-radius:7px;background:var(--paper);padding:9px 10px;font-size:15px;line-height:1.4;height:50px}
 .primary{background:#07b75b;color:#fff;padding:0 18px;border-radius:7px;font-size:15px;font-weight:600;flex:none}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:12px;color:#576b95;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:4px 10px}
