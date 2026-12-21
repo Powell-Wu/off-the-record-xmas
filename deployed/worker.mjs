@@ -32,7 +32,7 @@ const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
 const latin = (text.match(/[a-zA-Z]/g) || []).length;
 return latin >= 3 && latin > cjk * 2 ? 'en' : 'zh';
 }
-const EN_RULE = '英文模式下使用自然的英文群聊表达，角色名保持不变。IMPORTANT: The user wrote in English, so write ALL dialogue in natural English group-chat style (short messages, casual punctuation). Keep character names exactly as listed (大肥鱼 and 塞巴斯 are nicknames, keep them as-is). Special messages (recall/system) must also be in English.';
+const EN_RULE = '英文模式下使用自然的英文群聊表达，角色名保持不变。IMPORTANT: The user wrote in English, so write ALL dialogue in natural English group-chat style (short messages, casual punctuation). Keep character names exactly as listed (大肥鱼 and 塞巴斯 are nicknames, keep them as-is). Special messages (recall/system) must also be in English. Write stickers as [sticker: short description], never with the Chinese label.';
 
 function generateSystemPrompt(lang) {
 return [SHARED_PROMPT, GENERATE_SEGMENT, FORMAT_GENERATE, (lang === 'en' ? EN_RULE : '')].filter(Boolean).join('\n\n');
@@ -447,7 +447,7 @@ var I18N = {
     share:"分享这一集", exportBtn:"导出长图", joinHint:"你以本人身份加入群聊，他们会回你",
     replyPh:"混进群里说句话…", send:"发送",
     note:"虚构群聊 · 内容由 AI 生成（限流时为本地模板兜底）· 角色均为虚构人格，不代表任何模型或公司的真实言论",
-    exportHint:"长按图片保存到相册", exportShare:"保存 / 分享", exportClose:"关闭",
+    exportTitle:"不对人类开放 (8)", exportSub:"Off the Record · 虚构群聊 · AI 生成", exportFoot:"虚构作品 · 角色均为虚构人格", exportHint:"长按图片保存到相册", exportShare:"保存 / 分享", exportClose:"关闭",
     typing:" 正在输入", skip:"跳过打字", needPrompt:"先输入一条提示词",
     rateLimited:"AI 限流中，先用模板兜底一集", dailyCap:"今天来生成的人太多了，先用模板兜底一集",
     aiDown:"AI 暂时没接上，先用模板兜底一集", netDown:"网络没接上，先用模板兜底一集",
@@ -463,7 +463,7 @@ var I18N = {
     share:"Share this episode", exportBtn:"Export long image", joinHint:"You're joining as yourself — they'll reply",
     replyPh:"Jump into the chat…", send:"Send",
     note:"Fictional chat · AI-generated (local template fallback when rate-limited) · All personas are fictional and speak for no real model or company",
-    exportHint:"Long-press the image to save it", exportShare:"Save / Share", exportClose:"Close",
+    exportTitle:"No Humans Allowed (8)", exportSub:"Off the Record · Fictional chat · AI-generated", exportFoot:"Fictional work · All personas are fictional", exportHint:"Long-press the image to save it", exportShare:"Save / Share", exportClose:"Close",
     typing:" is typing", skip:"Skip typing", needPrompt:"Type a prompt first",
     rateLimited:"AI is rate-limited, here's a template episode", dailyCap:"Too many generations today, here's a template episode",
     aiDown:"AI didn't connect, here's a template episode", netDown:"Network hiccup, here's a template episode",
@@ -498,11 +498,14 @@ function applyLang(){
   document.getElementById("exportShareBtn").textContent = t("exportShare");
   document.getElementById("exportCloseBtn").textContent = t("exportClose");
   document.getElementById("langBtn").textContent = uiLang==="en" ? "中文" : "EN";
+  var st = document.getElementById("srcTag");
+  if(st && st.dataset.kind) st.textContent = t(st.dataset.kind);
   try{ localStorage.setItem("otr-lang", uiLang); }catch(e){}
   renderChips();
 }
 
 var srcTag = document.getElementById("srcTag");
+function setSrc(kind){ srcTag.dataset.kind = kind; srcTag.textContent = t(kind); }
 var toastEl = document.getElementById("toast");
 var episode = { prompt: "", promptKnown: false, messages: [] };
 var renderToken = 0;
@@ -520,11 +523,12 @@ function avatarHTML(name){
   return '<span class="av">'+esc(name.slice(0,1))+'</span>';
 }
 
+function displayText(text){ return uiLang==="en" ? text.replace(/\\[表情包\\s*[:：]\\s*/g,"[sticker: ") : text; }
 function msgHTML(m){
   if(m.name==="stamp") return '<div class="stamp">'+esc(m.text)+'</div>';
   if(m.name==="system"||m.name==="recall") return '<div class="sys"><span>'+esc(m.text)+'</span></div>';
   if(m.name==="我") return '<div class="msg mine"><div class="msgbody"><div class="bubble">'+esc(m.text)+'</div></div></div>';
-  var shown = uiLang==="en" ? m.text.replace(/\\[表情包：/g,"[sticker: ") : m.text;
+  var shown = displayText(m.text);
   return '<div class="msg">'+avatarHTML(m.name)+'<div class="msgbody"><div class="name">'+esc(m.name)+'</div><div class="bubble">'+esc(shown)+'</div></div></div>';
 }
 function appendMsg(m){
@@ -765,7 +769,7 @@ async function generate(){
   }catch(e){ toast(t("netDown")); }
   if(!messages){ messages = templateEpisode(prompt); source = "template"; }
   episode = {prompt:prompt, promptKnown:true, messages:messages};
-  srcTag.textContent = source==="ai" ? t("srcAi") : t("srcTemplate");
+  setSrc(source==="ai" ? "srcAi" : "srcTemplate");
   await playMessages(messages, false);
   setBusy(false);
 }
@@ -784,7 +788,7 @@ async function reply(message){
     if(r.status===200 && r.data && Array.isArray(r.data.messages)) messages = r.data.messages;
   }catch(e){ /* 走模板兜底 */ }
   hideTyping();
-  if(!messages){ messages = templateReply(message); srcTag.textContent = t("srcTemplate"); }
+  if(!messages){ messages = templateReply(message); setSrc("srcTemplate"); }
   episode.messages = episode.messages.concat(messages);
   await appendPlayed(messages);
   setBusy(false);
@@ -864,7 +868,7 @@ async function exportPNG(){
     if(m.name==="stamp"||m.name==="system"||m.name==="recall"){
       rows.push({m:m, h:56}); totalH += 56;
     }else{
-      var lines = wrapText(measure, m.text, 440);
+      var lines = wrapText(measure, displayText(m.text), 440);
       var h = Math.max(AV, 34 + lines.length*42 + 26) + 30;
       rows.push({m:m, lines:lines, h:h}); totalH += h;
     }
@@ -875,9 +879,9 @@ async function exportPNG(){
   var ctx = canvas.getContext("2d");
   ctx.fillStyle = "#ededed"; ctx.fillRect(0,0,W,totalH);
   ctx.fillStyle = "#171717"; ctx.font = "bold 34px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("不对人类开放 (8)", W/2, 58);
+  ctx.fillText(t("exportTitle"), W/2, 58);
   ctx.fillStyle = "#8b8b8b"; ctx.font = "24px sans-serif";
-  ctx.fillText("Off the Record · 虚构群聊 · AI 生成", W/2, 98);
+  ctx.fillText(t("exportSub"), W/2, 98);
   ctx.strokeStyle = "#dedede"; ctx.beginPath(); ctx.moveTo(0,122); ctx.lineTo(W,122); ctx.stroke();
   var names = {};
   episode.messages.forEach(function(m){ names[m.name]=true; });
@@ -922,7 +926,7 @@ async function exportPNG(){
     y += row.h;
   });
   ctx.fillStyle = "#8b8b8b"; ctx.font = "23px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("虚构作品 · 角色均为虚构人格", W/2, totalH-36);
+  ctx.fillText(t("exportFoot"), W/2, totalH-36);
   canvas.toBlob(function(blob){
     if(!blob){ toast(t("exportFail")); return; }
     showExportImage(blob);
@@ -981,7 +985,7 @@ promptEl.addEventListener("keydown", function(e){
 document.getElementById("exampleBtn").addEventListener("click", async function(){
   if(busy) return;
   episode = uiLang==="en" ? {prompt:"S01E01: How Did He Know?", promptKnown:false, messages:S01E01_EN.slice()} : {prompt:"S01E01《他怎么知道的？》", promptKnown:false, messages:S01E01.slice()};
-  srcTag.textContent = t("srcExample");
+  setSrc("srcExample");
   setBusy(true);
   await playMessages(episode.messages, true);
   setBusy(false);
@@ -1013,7 +1017,7 @@ tickClock(); setInterval(tickClock, 30000);
       if(ep){
         episode = ep;
         promptEl.value = ep.prompt;
-        srcTag.textContent = t("srcShared");
+        setSrc("srcShared");
         playMessages(ep.messages, true);
         return;
       }
